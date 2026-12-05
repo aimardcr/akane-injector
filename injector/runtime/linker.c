@@ -127,9 +127,13 @@ static uint64_t akl_elf_find_symbol_in_section(const uint8_t *elf,
 {
 	const ElfW(Sym) *syms = (const ElfW(Sym) *)(elf + sym_shdr->sh_offset);
 	size_t n = sym_shdr->sh_size / sizeof(ElfW(Sym));
+	size_t namelen = strlen(name);
 	for (size_t i = 0; i < n; i++) {
 		const char *sname = strtab + syms[i].st_name;
-		if (strcmp(sname, name) == 0)
+		/* Exact match or name followed by an LLVM suffix,
+		 * e.g. "__dl__ZL11solist_head.llvm.1234". */
+		if (strcmp(sname, name) == 0 ||
+		    (strncmp(sname, name, namelen) == 0 && sname[namelen] == '.'))
 			return (uint64_t)syms[i].st_value;
 	}
 	return 0;
@@ -266,6 +270,11 @@ bool akane_linker_discover(void)
 
 	uint64_t solist_off = akl_elf_find_symbol(elf_map, sb.st_size,
 						  "__dl__ZL6solist");
+	if (!solist_off)
+		/* Some shipped linkers (e.g. Pixel / Android 17) build the head
+		 * static renamed solist -> solist_head. */
+		solist_off = akl_elf_find_symbol(elf_map, sb.st_size,
+						 "__dl__ZL11solist_head");
 	uint64_t somain_off = akl_elf_find_symbol(elf_map, sb.st_size,
 						  "__dl__ZL6somain");
 	uint64_t sonext_off = akl_elf_find_symbol(elf_map, sb.st_size,
