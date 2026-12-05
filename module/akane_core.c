@@ -33,11 +33,19 @@ unsigned long akane_prot_to_vm(unsigned int prot)
 	unsigned long vm = 0;
 
 	if (prot & AKANE_PROT_READ)
-		vm |= VM_READ | VM_MAYREAD;
+		vm |= VM_READ;
 	if (prot & AKANE_PROT_WRITE)
-		vm |= VM_WRITE | VM_MAYWRITE;
+		vm |= VM_WRITE;
 	if (prot & AKANE_PROT_EXEC)
-		vm |= VM_EXEC | VM_MAYEXEC;
+		vm |= VM_EXEC;
+
+	/*
+	* VM_MAY* say what a mapping may become via mprotect() (not its
+	* current protection). Without VM_MAYWRITE, an mprotect(PROT_WRITE)
+	* on an r-x payload page returns -EACCES and Frida's
+	* GumInterceptor aborts while committing inline hooks.
+	*/
+	vm |= VM_MAYREAD | VM_MAYWRITE | VM_MAYEXEC;
 
 	return vm;
 }
